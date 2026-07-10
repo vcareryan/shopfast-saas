@@ -1,0 +1,21 @@
+{
+  "name": "shopfast-saas",
+  "version": "0.1.0",
+  "private": true,
+  "description": "ShopFast — a speed-optimized multi-tenant e-commerce SaaS platform",
+  "workspaces": [
+    "backend",
+    "storefront",
+    "admin",
+    "platform"
+  ],
+  "scripts": {
+    "dev": "concurrently -n api,web,admin,platform -c blue,green,magenta,yellow \"npm run dev -w backend\" \"npm run dev -w storefront\" \"npm run dev -w admin\" \"npm run dev -w platform\"",
+    "seed": "npm run seed -w backend",
+    "build": "npm run build -w storefront && npm run build -w admin && npm run build -w platform",
+    "start:api": "npm run start -w backend"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.0"
+  }
+}

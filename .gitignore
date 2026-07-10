@@ -1,0 +1,24 @@
+node_modules/
+dist/
+build/
+.env
+*.log
+.DS_Store
+
+# Prisma / SQLite
+backend/prisma/*.db
+backend/prisma/*.db-journal
+backend/prisma/dev.db*
+
+# Uploaded images (local disk storage; use S3/GCS in prod)
+backend/uploads/
+
+# Vite
+storefront/dist/
+storefront/.vite/
+
+# PWA generated
+storefront/dev-dist/
+
+# Kiro workspace settings
+.kiro/

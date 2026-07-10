@@ -1,0 +1,159 @@
+// ShopFast multi-tenant schema.
+// For production, change provider to "postgresql" and set DATABASE_URL accordingly.
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+/// A tenant = one business/store on the platform.
+model Store {
+  id          Int        @id @default(autoincrement())
+  // subdomain slug used to resolve the tenant, e.g. "biryanihub"
+  slug        String     @unique
+  // optional custom domain, e.g. "hotel.nokkoo.in" — resolved from the Host header
+  customDomain String?   @unique
+  name        String
+  description String     @default("")
+  logoUrl     String     @default("")
+  themeColor  String     @default("#1C1C1C")
+  currency    String     @default("INR")
+  // storefront layout preset: hotel | grocery | fish | textiles | general
+  template    String     @default("general")
+  isActive    Boolean    @default(true)
+
+  // store-owner admin credentials
+  adminEmail        String  @default("")
+  adminPasswordHash String  @default("")
+
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  categories  Category[]
+  products    Product[]
+  orders      Order[]
+  customers   Customer[]
+  banners     Banner[]
+
+  @@index([slug])
+}
+
+model Category {
+  id           Int       @id @default(autoincrement())
+  storeId      Int
+  name         String
+  slug         String
+  imageUrl     String    @default("")
+  displayOrder Int       @default(0)
+  isActive     Boolean   @default(true)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  store        Store     @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  products     Product[]
+
+  @@unique([storeId, slug])
+  @@index([storeId])
+}
+
+model Product {
+  id                Int       @id @default(autoincrement())
+  storeId           Int
+  categoryId        Int?
+  name              String
+  slug              String
+  description       String    @default("")
+  shortDescription  String    @default("")
+  sku               String    @default("")
+  price             Float
+  discountPrice     Float?
+  stockQuantity     Int       @default(0)
+  lowStockThreshold Int       @default(5)
+  unit              String    @default("piece")
+  imageUrl          String    @default("")
+  isFeatured        Boolean   @default(false)
+  isPopular         Boolean   @default(false)
+  isNew             Boolean   @default(false)
+  isActive          Boolean   @default(true)
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  store             Store     @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  category          Category? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  orderItems        OrderItem[]
+
+  @@unique([storeId, slug])
+  @@index([storeId])
+  @@index([storeId, categoryId])
+}
+
+/// A customer of a specific store (unique by phone within the store).
+model Customer {
+  id        Int      @id @default(autoincrement())
+  storeId   Int
+  name      String
+  phone     String
+  email     String   @default("")
+  address   String   @default("")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  store     Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  orders    Order[]
+
+  @@unique([storeId, phone])
+  @@index([storeId])
+}
+
+/// Promotional banners shown on the storefront home.
+model Banner {
+  id           Int      @id @default(autoincrement())
+  storeId      Int
+  title        String   @default("")
+  imageUrl     String   @default("")
+  link         String   @default("")
+  displayOrder Int      @default(0)
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+
+  store        Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+
+  @@index([storeId])
+}
+
+model Order {
+  id            Int         @id @default(autoincrement())
+  storeId       Int
+  customerId    Int?
+  customerName  String
+  customerPhone String
+  address       String      @default("")
+  status        String      @default("pending") // pending | confirmed | delivered | cancelled
+  total         Float
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+
+  store         Store       @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  customer      Customer?   @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  items         OrderItem[]
+
+  @@index([storeId])
+  @@index([storeId, status])
+}
+
+model OrderItem {
+  id        Int     @id @default(autoincrement())
+  orderId   Int
+  productId Int
+  name      String
+  price     Float
+  quantity  Int
+
+  order     Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product   Product @relation(fields: [productId], references: [id])
+
+  @@index([orderId])
+}
