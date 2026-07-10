@@ -85,6 +85,10 @@ npm run dev                 # API :4000 · storefront :5173 · admin :5174 · pl
 Dashboard (stats + recent orders) · Products (CRUD) · Categories · Orders (status updates) ·
 Customers · Inventory (stock + low-stock alerts) · Banners · Settings (branding, template, custom domain).
 
+## Deployment
+See **[DEPLOYMENT.md](./DEPLOYMENT.md)** for a full VPS setup (Caddy auto-HTTPS incl.
+on-demand certs for customer custom domains, PM2, DNS, and custom-domain onboarding).
+
 ## Production notes
 - Switch Prisma `provider` from `sqlite` to `postgresql` (one line) + set `DATABASE_URL`.
 - Set a strong `JWT_SECRET` and real `PLATFORM_DOMAINS`.

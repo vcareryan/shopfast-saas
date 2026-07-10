@@ -8,6 +8,7 @@ import multipart from "@fastify/multipart";
 import fastifyStatic from "@fastify/static";
 import path from "node:path";
 
+import { prisma } from "./db.js";
 import storefrontRoutes from "./routes/storefront.js";
 import orderRoutes from "./routes/orders.js";
 import adminRoutes from "./routes/admin.js";
@@ -15,6 +16,16 @@ import uploadRoutes from "./routes/upload.js";
 import platformRoutes from "./routes/platform.js";
 
 const UPLOAD_ROOT = path.resolve(process.env.UPLOAD_DIR || "uploads");
+
+// Domains we own; a subdomain of any of these is always allowed.
+const PLATFORM_DOMAINS = (process.env.PLATFORM_DOMAINS || "localhost,myshop.com")
+  .split(",")
+  .map((d) => d.trim().toLowerCase())
+  .filter(Boolean);
+
+function isPlatformHost(host) {
+  return PLATFORM_DOMAINS.some((pd) => host === pd || host.endsWith("." + pd));
+}
 
 const PORT = Number(process.env.PORT || 4000);
 const ORIGINS = (process.env.CORS_ORIGINS || "http://localhost:5173")
@@ -72,6 +83,22 @@ await app.register(fastifyStatic, {
 
 // --- Health check (like the one on hotel.nokkoo.in) ---
 app.get("/api/health", async () => ({ status: "ok", timestamp: new Date().toISOString() }));
+
+// --- Domain authorization for Caddy on-demand TLS ---
+// Caddy calls this before issuing a cert for a host. We only allow our own
+// (sub)domains and domains that belong to an active store, so attackers can't
+// trick the server into requesting certs for arbitrary hostnames.
+app.get("/api/domain-check", async (req, reply) => {
+  const host = String(req.query?.domain || "").toLowerCase().trim();
+  if (!host) return reply.code(400).send("missing domain");
+  if (isPlatformHost(host)) return reply.send("ok");
+  const store = await prisma.store.findFirst({
+    where: { customDomain: host, isActive: true },
+    select: { id: true },
+  });
+  if (store) return reply.send("ok");
+  return reply.code(404).send("unknown domain");
+});
 
 // --- Route groups ---
 await app.register(storefrontRoutes, { prefix: "/api" });
