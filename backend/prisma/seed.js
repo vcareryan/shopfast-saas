@@ -29,6 +29,7 @@ async function main() {
       themeColor: "#C2410C",
       currency: "INR",
       template: "hotel",
+      whatsappNumber: "919876543210",
       adminEmail: "admin@store.com",
       adminPasswordHash: hashPassword("admin123"),
     },
@@ -130,10 +131,11 @@ async function main() {
   });
 
   // --- More demo stores to showcase all 5 layout templates ---
-  async function quickStore({ slug, name, description, themeColor, template, cats, products }) {
+  async function quickStore({ slug, name, description, themeColor, template, whatsappNumber, cats, products }) {
     const s = await prisma.store.create({
       data: {
         slug, name, description, themeColor, template, currency: "INR",
+        whatsappNumber: whatsappNumber || "919000000000",
         adminEmail: `admin@${slug}.com`,
         adminPasswordHash: hashPassword("admin123"),
       },

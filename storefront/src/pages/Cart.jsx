@@ -1,24 +1,67 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useCart } from "../cart.jsx";
+import { useStore } from "../store-context.jsx";
 import { StoreAPI } from "../api.js";
+
+// Build the WhatsApp message the customer sends to the shop owner.
+function buildWhatsAppText({ storeName, items, total, form }) {
+  const lines = [];
+  lines.push(`🛒 *New Order* — ${storeName}`);
+  lines.push("");
+  lines.push("*Items:*");
+  items.forEach((i, idx) => {
+    lines.push(`${idx + 1}. ${i.name} × ${i.qty} — ₹${i.price * i.qty}`);
+  });
+  lines.push("");
+  lines.push(`*Total: ₹${total}*`);
+  lines.push("");
+  lines.push(`*Name:* ${form.customerName}`);
+  lines.push(`*Phone:* ${form.customerPhone}`);
+  if (form.address) lines.push(`*Address:* ${form.address}`);
+  return lines.join("\n");
+}
 
 export default function Cart() {
   const cart = useCart();
+  const { store } = useStore();
   const [form, setForm] = useState({ customerName: "", customerPhone: "", address: "" });
   const [placing, setPlacing] = useState(false);
   const [placed, setPlaced] = useState(null);
+  const [waUrl, setWaUrl] = useState("");
   const [error, setError] = useState("");
 
   async function checkout(e) {
     e.preventDefault();
     setError("");
     setPlacing(true);
+
+    // Snapshot the cart BEFORE clearing so we can build the WhatsApp message.
+    const snapshot = cart.items.map((i) => ({ id: i.id, name: i.name, price: i.price, qty: i.qty }));
+    const total = cart.total;
+
     try {
       const order = await StoreAPI.createOrder({
         ...form,
-        items: cart.items.map((i) => ({ productId: i.id, quantity: i.qty })),
+        items: snapshot.map((i) => ({ productId: i.id, quantity: i.qty })),
       });
+
+      // Build the wa.me link to the shop owner's WhatsApp.
+      const number = (store?.whatsappNumber || "").replace(/[^0-9]/g, "");
+      let url = "";
+      if (number) {
+        const text = buildWhatsAppText({
+          storeName: store?.name || "Store",
+          items: snapshot,
+          total: order.total ?? total,
+          form,
+        });
+        url = `https://wa.me/${number}?text=${encodeURIComponent(text)}`;
+        // Try to open immediately; the success screen has a reliable button too.
+        window.open(url, "_blank");
+      }
+
+      setWaUrl(url);
       setPlaced(order);
       cart.clear();
     } catch (err) {
@@ -30,19 +73,38 @@ export default function Cart() {
 
   if (placed) {
     return (
-      <div className="mx-auto max-w-md px-4 py-20 text-center">
+      <div className="mx-auto max-w-md px-4 py-16 text-center">
         <div className="text-5xl">✅</div>
-        <h1 className="mt-4 text-2xl font-extrabold text-gray-900">Order placed!</h1>
+        <h1 className="mt-4 text-2xl font-extrabold text-gray-900">Order created!</h1>
         <p className="mt-1 text-gray-500">
           Order #{placed.id} · Total ₹{placed.total}
         </p>
-        <Link
-          to="/"
-          className="mt-6 inline-block rounded-xl px-5 py-2.5 font-semibold text-white"
-          style={{ backgroundColor: "var(--brand)" }}
-        >
-          Order more
-        </Link>
+
+        {waUrl ? (
+          <>
+            <p className="mt-4 text-sm text-gray-600">
+              Tap below to send your order to the shop on WhatsApp to confirm.
+            </p>
+            <a
+              href={waUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="mt-4 inline-flex items-center gap-2 rounded-xl bg-[#25D366] px-6 py-3 font-bold text-white shadow-sm"
+            >
+              <span className="text-xl">💬</span> Send order on WhatsApp
+            </a>
+          </>
+        ) : (
+          <p className="mt-4 text-sm text-gray-500">
+            The shop will contact you shortly to confirm.
+          </p>
+        )}
+
+        <div className="mt-6">
+          <Link to="/" className="inline-block font-semibold text-gray-500 hover:text-gray-700">
+            ← Continue shopping
+          </Link>
+        </div>
       </div>
     );
   }
@@ -56,6 +118,8 @@ export default function Cart() {
       </div>
     );
   }
+
+  const hasWhatsApp = !!(store?.whatsappNumber || "").replace(/[^0-9]/g, "");
 
   return (
     <div className="mx-auto max-w-2xl px-4 py-6">
@@ -102,6 +166,7 @@ export default function Cart() {
           className="w-full rounded-xl border border-gray-200 px-4 py-2.5 outline-none focus:border-gray-400"
         />
         <textarea
+          required
           placeholder="Delivery address"
           value={form.address}
           onChange={(e) => setForm({ ...form, address: e.target.value })}
@@ -110,11 +175,20 @@ export default function Cart() {
         {error && <p className="text-sm text-red-500">{error}</p>}
         <button
           disabled={placing}
-          className="w-full rounded-xl py-3 font-bold text-white disabled:opacity-60"
-          style={{ backgroundColor: "var(--brand)" }}
+          className="flex w-full items-center justify-center gap-2 rounded-xl py-3 font-bold text-white disabled:opacity-60"
+          style={{ backgroundColor: hasWhatsApp ? "#25D366" : "var(--brand)" }}
         >
-          {placing ? "Placing order…" : `Place order · ₹${cart.total}`}
+          {placing ? "Placing order…" : hasWhatsApp ? (
+            <><span className="text-lg">💬</span> Order on WhatsApp · ₹{cart.total}</>
+          ) : (
+            <>Place order · ₹{cart.total}</>
+          )}
         </button>
+        {hasWhatsApp && (
+          <p className="text-center text-xs text-gray-400">
+            Your order &amp; address will be sent to the shop's WhatsApp to confirm.
+          </p>
+        )}
       </form>
     </div>
   );

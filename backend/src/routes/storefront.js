@@ -22,6 +22,7 @@ export default async function storefrontRoutes(fastify) {
         themeColor: s.themeColor,
         currency: s.currency,
         template: s.template,
+        whatsappNumber: s.whatsappNumber,
       },
     };
   });

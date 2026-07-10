@@ -34,6 +34,7 @@ export default function Settings() {
         currency: s.currency,
         template: s.template,
         logoUrl: s.logoUrl || "",
+        whatsappNumber: (s.whatsappNumber || "").replace(/[^0-9]/g, ""),
         customDomain: s.customDomain || "",
       });
       setMsg("Saved! Storefront updates within a minute (cache).");
@@ -63,6 +64,19 @@ export default function Settings() {
               <Input value={s.description} onChange={(e) => setS({ ...s, description: e.target.value })} />
             </div>
             <ImageUpload label="Store logo" value={s.logoUrl} onChange={(url) => setS({ ...s, logoUrl: url })} />
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-gray-500">
+                WhatsApp number (for order checkout)
+              </label>
+              <Input
+                placeholder="e.g. 919876543210 (country code + number, no + or spaces)"
+                value={s.whatsappNumber || ""}
+                onChange={(e) => setS({ ...s, whatsappNumber: e.target.value })}
+              />
+              <p className="mt-1 text-xs text-gray-400">
+                Customers' orders are sent to this WhatsApp with items + address prefilled.
+              </p>
+            </div>
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className="mb-1 block text-xs font-semibold text-gray-500">Theme color</label>

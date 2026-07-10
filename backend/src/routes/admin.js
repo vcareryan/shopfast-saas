@@ -237,6 +237,7 @@ export default async function adminRoutes(fastify) {
         settings: {
           slug: s.slug, name: s.name, description: s.description, logoUrl: s.logoUrl,
           themeColor: s.themeColor, currency: s.currency, template: s.template,
+          whatsappNumber: s.whatsappNumber,
           customDomain: s.customDomain, adminEmail: s.adminEmail,
         },
       };
@@ -245,7 +246,7 @@ export default async function adminRoutes(fastify) {
       const storeId = req.store.id;
       const b = req.body || {};
       const data = {};
-      for (const k of ["name", "description", "logoUrl", "themeColor", "currency", "template"]) {
+      for (const k of ["name", "description", "logoUrl", "themeColor", "currency", "template", "whatsappNumber"]) {
         if (b[k] != null) data[k] = b[k];
       }
       // custom domain: allow set/clear, enforce uniqueness

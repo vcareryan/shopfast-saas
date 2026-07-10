@@ -18,6 +18,17 @@ function SkeletonGrid({ grid }) {
   );
 }
 
+const SORTS = [
+  { id: "relevance", label: "Recommended" },
+  { id: "price-asc", label: "Price: Low to High" },
+  { id: "price-desc", label: "Price: High to Low" },
+  { id: "name", label: "Name (A–Z)" },
+];
+
+function effectivePrice(p) {
+  return p.discountPrice != null && p.discountPrice < p.price ? p.discountPrice : p.price;
+}
+
 export default function Home() {
   const { store } = useStore();
   const template = store?.template;
@@ -26,6 +37,8 @@ export default function Home() {
   const [categories, setCategories] = useState([]);
   const [active, setActive] = useState(null); // category slug or null = all
   const [products, setProducts] = useState(null);
+  const [query, setQuery] = useState("");
+  const [sort, setSort] = useState("relevance");
 
   useEffect(() => {
     StoreAPI.getCategories().then(setCategories).catch(() => {});
@@ -38,6 +51,23 @@ export default function Home() {
       .then(setProducts)
       .catch(() => setProducts([]));
   }, [active]);
+
+  // Client-side search + sort over the loaded products (instant, no extra requests).
+  const visible = (() => {
+    if (products === null) return null;
+    const q = query.trim().toLowerCase();
+    let list = q
+      ? products.filter(
+          (p) =>
+            p.name.toLowerCase().includes(q) ||
+            (p.shortDescription || "").toLowerCase().includes(q)
+        )
+      : products.slice();
+    if (sort === "price-asc") list.sort((a, b) => effectivePrice(a) - effectivePrice(b));
+    else if (sort === "price-desc") list.sort((a, b) => effectivePrice(b) - effectivePrice(a));
+    else if (sort === "name") list.sort((a, b) => a.name.localeCompare(b.name));
+    return list;
+  })();
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-5">
@@ -62,6 +92,36 @@ export default function Home() {
           ))}
         </div>
       )}
+
+      {/* Search + sort */}
+      <div className="mb-4 flex flex-col gap-2 sm:flex-row">
+        <div className="relative flex-1">
+          <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400">🔍</span>
+          <input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder={`Search ${t.label.toLowerCase()}…`}
+            className="w-full rounded-xl border border-gray-200 bg-white py-2.5 pl-9 pr-9 text-sm outline-none focus:border-gray-400"
+          />
+          {query && (
+            <button
+              onClick={() => setQuery("")}
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+            >
+              ✕
+            </button>
+          )}
+        </div>
+        <select
+          value={sort}
+          onChange={(e) => setSort(e.target.value)}
+          className="rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-gray-400"
+        >
+          {SORTS.map((s) => (
+            <option key={s.id} value={s.id}>{s.label}</option>
+          ))}
+        </select>
+      </div>
 
       {/* Section label (template-specific) + category chips */}
       <div className="mb-3 flex items-center justify-between">
@@ -92,13 +152,15 @@ export default function Home() {
       </div>
 
       {/* Products */}
-      {products === null ? (
+      {visible === null ? (
         <SkeletonGrid grid={t.grid} />
-      ) : products.length === 0 ? (
-        <p className="py-16 text-center text-gray-500">Nothing here yet.</p>
+      ) : visible.length === 0 ? (
+        <p className="py-16 text-center text-gray-500">
+          {query ? `No results for “${query}”.` : "Nothing here yet."}
+        </p>
       ) : (
         <div className={`grid gap-3 ${t.grid}`}>
-          {products.map((p) => (
+          {visible.map((p) => (
             <ProductCard key={p.id} product={p} template={template} />
           ))}
         </div>

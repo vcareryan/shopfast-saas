@@ -21,6 +21,8 @@ model Store {
   logoUrl     String     @default("")
   themeColor  String     @default("#1C1C1C")
   currency    String     @default("INR")
+  // shop owner's WhatsApp number (E.164 digits, e.g. 919876543210) for order checkout
+  whatsappNumber String  @default("")
   // storefront layout preset: hotel | grocery | fish | textiles | general
   template    String     @default("general")
   isActive    Boolean    @default(true)
